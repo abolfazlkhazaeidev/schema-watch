@@ -7,6 +7,10 @@ from urllib.parse import urlparse
 
 import httpx
 
+from schema_watch.differ import extract_schema as infer_schema
+
+__all__ = ["FetchError", "fetch_json", "infer_schema"]
+
 
 class FetchError(Exception):
     """Raised when fetching or decoding an endpoint payload fails."""
@@ -32,58 +36,3 @@ def fetch_json(url: str, timeout: float = 10.0) -> Any:
         raise FetchError(f"Network error requesting {url}: {exc}") from exc
     except ValueError as exc:
         raise FetchError(f"Response from {url} is not valid JSON") from exc
-
-
-def _schema_type_label(schema: Any) -> str:
-    if isinstance(schema, dict):
-        return "dict"
-    if isinstance(schema, list):
-        return "list"
-    return str(schema)
-
-
-def _merge_schemas(left: Any, right: Any) -> Any:
-    if left == right:
-        return left
-
-    if isinstance(left, dict) and isinstance(right, dict):
-        merged: dict[str, Any] = {}
-        for key in dict.fromkeys([*left.keys(), *right.keys()]):
-            if key in left and key in right:
-                merged[key] = _merge_schemas(left[key], right[key])
-            elif key in left:
-                merged[key] = left[key]
-            else:
-                merged[key] = right[key]
-        return merged
-
-    if isinstance(left, list) and isinstance(right, list):
-        if not left:
-            return right
-        if not right:
-            return left
-        return [_merge_schemas(left[0], right[0])]
-
-    left_types = set(_schema_type_label(left).split(" | "))
-    right_types = set(_schema_type_label(right).split(" | "))
-    return " | ".join(sorted(left_types | right_types))
-
-
-def infer_schema(payload: Any) -> Any:
-    """Build a structural signature mapping keys and list items to type names."""
-    if payload is None:
-        return "None"
-
-    if isinstance(payload, dict):
-        return {str(key): infer_schema(value) for key, value in payload.items()}
-
-    if isinstance(payload, list):
-        if not payload:
-            return []
-        element_schema = infer_schema(payload[0])
-        for item in payload[1:]:
-            element_schema = _merge_schemas(element_schema, infer_schema(item))
-        return [element_schema]
-
-    # bool subclasses int in Python, so type(payload).__name__ preserves "bool"
-    return type(payload).__name__
