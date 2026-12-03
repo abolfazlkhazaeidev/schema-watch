@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schema-watch"
+version = "0.1.0"
+description = "Monitor REST API endpoints for silent JSON schema changes."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+schema-watch = "schema_watch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
